@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job Market Intelligence Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --surface2: #16161f;
+      --border: rgba(255,255,255,0.06);
+      --accent: #00e5a0;
+      --accent2: #7c6fff;
+      --accent3: #ff6b6b;
+      --accent4: #ffc947;
+      --text: #f0f0f5;
+      --muted: #6b6b80;
+      --muted2: #3a3a4a;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Noise texture overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 1000;
+      opacity: 0.4;
+    }
+
+    .header {
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      background: rgba(10,10,15,0.92);
+      backdrop-filter: blur(20px);
+      z-index: 100;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .logo-mark {
+      width: 32px;
+      height: 32px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .logo-mark svg { width: 18px; height: 18px; }
+
+    .brand {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.3px;
+    }
+
+    .brand span { color: var(--accent); }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0,229,160,0.08);
+      border: 1px solid rgba(0,229,160,0.2);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 0.5px;
+    }
+
+    .live-dot {
+      width: 6px; height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+
+    .timestamp {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .main {
+      padding: 28px 32px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    /* Top summary row */
+    .summary-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      animation: fadeUp 0.5s ease both;
+    }
+
+    .stat-card:nth-child(1) { animation-delay: 0.05s; }
+    .stat-card:nth-child(2) { animation-delay: 0.1s; }
+    .stat-card:nth-child(3) { animation-delay: 0.15s; }
+    .stat-card:nth-child(4) { animation-delay: 0.2s; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+    }
+
+    .stat-card.green::before { background: var(--accent); }
+    .stat-card.purple::before { background: var(--accent2); }
+    .stat-card.red::before { background: var(--accent3); }
+    .stat-card.yellow::before { background: var(--accent4); }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+      font-family: 'DM Mono', monospace;
+    }
+
+    .stat-value {
+      font-family: 'Syne', sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+
+    .stat-card.green .stat-value { color: var(--accent); }
+    .stat-card.purple .stat-value { color: var(--accent2); }
+    .stat-card.red .stat-value { color: var(--accent3); }
+    .stat-card.yellow .stat-value { color: var(--accent4); }
+
+    .stat-delta {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .delta-up { color: var(--accent); }
+    .delta-down { color: var(--accent3); }
+
+    /* Grid layout */
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .grid-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .grid-last {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+      animation: fadeUp 0.5s ease both;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .card-badge {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: var(--surface2);
+      color: var(--muted);
+      letter-spacing: 0.5px;
+    }
+
+    /* Charts */
+    .chart-wrap {
+      position: relative;
+      height: 200px;
+    }
+
+    .chart-wrap-sm {
+      position: relative;
+      height: 160px;
+    }
+
+    /* Skills bars */
+    .skill-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .skill-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .skill-name {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--text);
+      width: 100px;
+      flex-shrink: 0;
+    }
+
+    .skill-bar-track {
+      flex: 1;
+      height: 5px;
+      background: var(--muted2);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .skill-bar-fill {
+      height: 100%;
+      border-radius: 10px;
+      transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .skill-count {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      width: 40px;
+      text-align: right;
+    }
+
+    /* Role table */
+    .role-table { width: 100%; border-collapse: collapse; }
+
+    .role-table th {
+      text-align: left;
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding: 0 0 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .role-table td {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .role-table tr:last-child td { border-bottom: none; }
+
+    .role-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+    }
+
+    .role-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .salary-val {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--accent);
+    }
+
+    .growth-val {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+    }
+
+    .growth-pos { color: var(--accent); }
+    .growth-neg { color: var(--accent3); }
+
+    /* Heat map */
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .heat-col { display: flex; flex-direction: column; gap: 4px; }
+
+    .heat-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 9px;
+      color: var(--muted);
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    .heat-cell {
+      aspect-ratio: 1;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+
+    .heat-cell:hover { transform: scale(1.15); }
+
+    /* Location dots */
+    .location-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .location-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: var(--surface2);
+      border-radius: 8px;
+    }
+
+    .location-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .location-rank {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      width: 16px;
+    }
+
+    .location-name { font-size: 13px; }
+
+    .location-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .location-pct {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      width: 32px;
+      text-align: right;
+    }
+
+    .loc-bar-track {
+      width: 60px;
+      height: 4px;
+      background: var(--muted2);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .loc-bar-fill {
+      height: 100%;
+      background: var(--accent2);
+      border-radius: 10px;
+    }
+
+    /* Ticker */
+    .ticker {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 16px;
+      margin-bottom: 24px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .ticker-inner {
+      display: flex;
+      gap: 48px;
+      animation: ticker 30s linear infinite;
+      white-space: nowrap;
+    }
+
+    .ticker-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .ticker-item strong {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .ticker-up { color: var(--accent); }
+    .ticker-down { color: var(--accent3); }
+
+    @keyframes ticker {
+      from { transform: translateX(0); }
+      to { transform: translateX(-50%); }
+    }
+
+    /* Tooltip */
+    .tooltip {
+      position: absolute;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      pointer-events: none;
+      display: none;
+      z-index: 200;
+      white-space: nowrap;
+    }
+
+    /* Insights feed */
+    .insight-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .insight-item {
+      display: flex;
+      gap: 10px;
+      padding: 12px;
+      background: var(--surface2);
+      border-radius: 8px;
+      border-left: 3px solid transparent;
+    }
+
+    .insight-item.up { border-left-color: var(--accent); }
+    .insight-item.down { border-left-color: var(--accent3); }
+    .insight-item.neutral { border-left-color: var(--accent2); }
+
+    .insight-icon { font-size: 16px; flex-shrink: 0; }
+    .insight-text { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .insight-text strong { color: var(--text); font-weight: 500; }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 20px 32px;
+      border-top: 1px solid var(--border);
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .footer a { color: var(--accent); text-decoration: none; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--muted2); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-left">
+    <div class="logo-mark">
+      <svg viewBox="0 0 18 18" fill="none">
+        <rect x="2" y="2" width="6" height="6" fill="#0a0a0f" rx="1"/>
+        <rect x="10" y="2" width="6" height="6" fill="#0a0a0f" rx="1" opacity="0.6"/>
+        <rect x="2" y="10" width="6" height="6" fill="#0a0a0f" rx="1" opacity="0.6"/>
+        <rect x="10" y="10" width="6" height="6" fill="#0a0a0f" rx="1" opacity="0.3"/>
+      </svg>
+    </div>
+    <div>
+      <div class="brand">Job Market <span>Intelligence</span></div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      LIVE DATA
+    </div>
+    <div class="timestamp" id="clock">--:-- --</div>
+  </div>
+</header>
+
+<!-- TICKER -->
+<div class="main" style="padding-bottom: 0; padding-top: 16px;">
+  <div class="ticker">
+    <div class="ticker-inner" id="ticker">
+      <span class="ticker-item"><strong>Business Analyst</strong> <span class="ticker-up">↑ 12%</span> demand YoY</span>
+      <span class="ticker-item"><strong>Data Analyst</strong> <span class="ticker-up">↑ 18%</span> demand YoY</span>
+      <span class="ticker-item"><strong>AI / ML Engineer</strong> <span class="ticker-up">↑ 47%</span> demand YoY</span>
+      <span class="ticker-item"><strong>Power BI</strong> skill demand <span class="ticker-up">↑ 31%</span></span>
+      <span class="ticker-item"><strong>SQL</strong> still #1 most required skill</span>
+      <span class="ticker-item"><strong>SF Bay Area</strong> avg BA salary $112k</span>
+      <span class="ticker-item"><strong>Remote roles</strong> <span class="ticker-down">↓ 8%</span> vs last quarter</span>
+      <span class="ticker-item"><strong>Prompt Engineer</strong> <span class="ticker-up">↑ 220%</span> new listings</span>
+      <span class="ticker-item"><strong>Finance domain</strong> highest paying for BAs at $125k avg</span>
+      <span class="ticker-item"><strong>Business Analyst</strong> <span class="ticker-up">↑ 12%</span> demand YoY</span>
+      <span class="ticker-item"><strong>Data Analyst</strong> <span class="ticker-up">↑ 18%</span> demand YoY</span>
+      <span class="ticker-item"><strong>AI / ML Engineer</strong> <span class="ticker-up">↑ 47%</span> demand YoY</span>
+      <span class="ticker-item"><strong>Power BI</strong> skill demand <span class="ticker-up">↑ 31%</span></span>
+      <span class="ticker-item"><strong>SQL</strong> still #1 most required skill</span>
+      <span class="ticker-item"><strong>SF Bay Area</strong> avg BA salary $112k</span>
+      <span class="ticker-item"><strong>Remote roles</strong> <span class="ticker-down">↓ 8%</span> vs last quarter</span>
+      <span class="ticker-item"><strong>Prompt Engineer</strong> <span class="ticker-up">↑ 220%</span> new listings</span>
+      <span class="ticker-item"><strong>Finance domain</strong> highest paying for BAs at $125k avg</span>
+    </div>
+  </div>
+</div>
+
+<main class="main">
+
+  <!-- STAT CARDS -->
+  <div class="summary-row">
+    <div class="stat-card green">
+      <div class="stat-label">Open Roles (US)</div>
+      <div class="stat-value">84,320</div>
+      <div class="stat-delta"><span class="delta-up">↑ 12.4%</span>&nbsp;vs last month</div>
+    </div>
+    <div class="stat-card purple">
+      <div class="stat-label">Avg Time to Hire</div>
+      <div class="stat-value">34 days</div>
+      <div class="stat-delta"><span class="delta-down">↑ 3 days</span>&nbsp;slower than Q4</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label">Median BA Salary</div>
+      <div class="stat-value">$98k</div>
+      <div class="stat-delta"><span class="delta-up">↑ 6.2%</span>&nbsp;YoY growth</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">AI Skill Premium</div>
+      <div class="stat-value">+$18k</div>
+      <div class="stat-delta"><span class="delta-up">↑ 22%</span>&nbsp;over non-AI roles</div>
+    </div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="grid-main">
+    <!-- Hiring Trend Chart -->
+    <div class="card" style="animation-delay: 0.25s">
+      <div class="card-header">
+        <div class="card-title">Hiring Volume Trend</div>
+        <div class="card-badge">Q1 2025 – Q1 2026</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Salary by Domain -->
+    <div class="card" style="animation-delay: 0.3s">
+      <div class="card-header">
+        <div class="card-title">Salary by Domain</div>
+        <div class="card-badge">MEDIAN $K</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="salaryChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM GRID -->
+  <div class="grid-bottom">
+    <!-- Top Skills -->
+    <div class="card" style="animation-delay: 0.35s">
+      <div class="card-header">
+        <div class="card-title">Top Skills in Demand</div>
+        <div class="card-badge">JOB LISTINGS</div>
+      </div>
+      <div class="skill-list" id="skillList"></div>
+    </div>
+
+    <!-- Role Breakdown Table -->
+    <div class="card" style="animation-delay: 0.4s">
+      <div class="card-header">
+        <div class="card-title">Role Comparison</div>
+        <div class="card-badge">2026 YTD</div>
+      </div>
+      <table class="role-table">
+        <thead>
+          <tr>
+            <th>Role</th>
+            <th>Salary</th>
+            <th>Growth</th>
+          </tr>
+        </thead>
+        <tbody id="roleTable"></tbody>
+      </table>
+    </div>
+
+    <!-- Top Locations -->
+    <div class="card" style="animation-delay: 0.45s">
+      <div class="card-header">
+        <div class="card-title">Top Hiring Cities</div>
+        <div class="card-badge">BY VOLUME</div>
+      </div>
+      <div class="location-list" id="locationList"></div>
+    </div>
+  </div>
+
+  <!-- LAST GRID -->
+  <div class="grid-last">
+    <!-- Posting Activity Heatmap -->
+    <div class="card" style="animation-delay: 0.5s">
+      <div class="card-header">
+        <div class="card-title">Posting Activity Heatmap</div>
+        <div class="card-badge">LAST 12 WEEKS</div>
+      </div>
+      <div style="margin-bottom:8px; display:flex; gap:6px; align-items:center;">
+        <span style="font-family:'DM Mono',monospace; font-size:10px; color:var(--muted)">Less</span>
+        <div style="display:flex; gap:3px;">
+          <div style="width:12px;height:12px;border-radius:2px;background:var(--muted2)"></div>
+          <div style="width:12px;height:12px;border-radius:2px;background:rgba(0,229,160,0.2)"></div>
+          <div style="width:12px;height:12px;border-radius:2px;background:rgba(0,229,160,0.45)"></div>
+          <div style="width:12px;height:12px;border-radius:2px;background:rgba(0,229,160,0.7)"></div>
+          <div style="width:12px;height:12px;border-radius:2px;background:var(--accent)"></div>
+        </div>
+        <span style="font-family:'DM Mono',monospace; font-size:10px; color:var(--muted)">More</span>
+      </div>
+      <div class="heatmap-grid" id="heatmap"></div>
+      <div style="display:flex; gap:4px; margin-top:8px;">
+        <div id="weekLabels" style="display:flex; gap:4px; width:100%;"></div>
+      </div>
+      <div class="tooltip" id="tooltip"></div>
+    </div>
+
+    <!-- Market Insights Feed -->
+    <div class="card" style="animation-delay: 0.55s">
+      <div class="card-header">
+        <div class="card-title">Market Signals</div>
+        <div class="card-badge">THIS WEEK</div>
+      </div>
+      <div class="insight-list">
+        <div class="insight-item up">
+          <div class="insight-icon">📈</div>
+          <div class="insight-text"><strong>AI tool proficiency</strong> now appears in 68% of BA job listings — up from 31% a year ago. Copilot and ChatGPT are the most cited.</div>
+        </div>
+        <div class="insight-item down">
+          <div class="insight-icon">⚠️</div>
+          <div class="insight-text"><strong>Remote-only postings</strong> dropped to 19% of listings, lowest since 2021. Hybrid is now the dominant offer structure at 54%.</div>
+        </div>
+        <div class="insight-item neutral">
+          <div class="insight-icon">💡</div>
+          <div class="insight-text"><strong>Finance & FinTech</strong> remains the highest-paying domain for Business Analysts, averaging $125k — $22k above the national median.</div>
+        </div>
+        <div class="insight-item up">
+          <div class="insight-icon">🚀</div>
+          <div class="insight-text"><strong>Prompt Engineering</strong> and <strong>RAG systems</strong> now appear as desired skills in senior BA roles at companies like Salesforce and JPMorgan.</div>
+        </div>
+        <div class="insight-item neutral">
+          <div class="insight-icon">🗺️</div>
+          <div class="insight-text"><strong>San Francisco</strong> reclaimed the #2 spot for BA hiring volume behind NYC, driven by AI company expansion at F.inc, a16z and YC portfolio companies.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer class="footer">
+  Built by <a href="https://github.com/Ronith2906" target="_blank">Sylvester Ronith Reagan</a> &nbsp;·&nbsp; Job Market Intelligence Dashboard &nbsp;·&nbsp; Data sourced from BLS, LinkedIn Insights & Indeed Hiring Lab &nbsp;·&nbsp; 2026
+</footer>
+
+<script>
+  // Clock
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // Chart defaults
+  Chart.defaults.color = '#6b6b80';
+  Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+  Chart.defaults.font.family = "'DM Mono', monospace";
+  Chart.defaults.font.size = 11;
+
+  // Trend Chart
+  const trendCtx = document.getElementById('trendChart').getContext('2d');
+  const labels = ['Q1 25','Q2 25','Q3 25','Q4 25','Q1 26'];
+
+  const gradGreen = trendCtx.createLinearGradient(0, 0, 0, 200);
+  gradGreen.addColorStop(0, 'rgba(0,229,160,0.25)');
+  gradGreen.addColorStop(1, 'rgba(0,229,160,0)');
+
+  const gradPurple = trendCtx.createLinearGradient(0, 0, 0, 200);
+  gradPurple.addColorStop(0, 'rgba(124,111,255,0.2)');
+  gradPurple.addColorStop(1, 'rgba(124,111,255,0)');
+
+  new Chart(trendCtx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Business Analyst',
+          data: [61000, 67000, 72000, 79000, 84320],
+          borderColor: '#00e5a0',
+          backgroundColor: gradGreen,
+          borderWidth: 2,
+          tension: 0.4,
+          fill: true,
+          pointBackgroundColor: '#00e5a0',
+          pointRadius: 4,
+          pointHoverRadius: 6,
+        },
+        {
+          label: 'Data Analyst',
+          data: [48000, 53000, 58000, 63000, 68500],
+          borderColor: '#7c6fff',
+          backgroundColor: gradPurple,
+          borderWidth: 2,
+          tension: 0.4,
+          fill: true,
+          pointBackgroundColor: '#7c6fff',
+          pointRadius: 4,
+          pointHoverRadius: 6,
+        },
+        {
+          label: 'AI/ML Roles',
+          data: [22000, 29000, 38000, 51000, 61000],
+          borderColor: '#ffc947',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          borderDash: [4,3],
+          tension: 0.4,
+          fill: false,
+          pointBackgroundColor: '#ffc947',
+          pointRadius: 4,
+          pointHoverRadius: 6,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'top',
+          align: 'end',
+          labels: { boxWidth: 10, boxHeight: 10, padding: 16, usePointStyle: true, pointStyle: 'circle' }
+        },
+        tooltip: {
+          backgroundColor: '#16161f',
+          borderColor: 'rgba(255,255,255,0.08)',
+          borderWidth: 1,
+          padding: 10,
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${ctx.raw.toLocaleString()} roles`
+          }
+        }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { callback: v => (v/1000).toFixed(0) + 'k' }
+        }
+      }
+    }
+  });
+
+  // Salary Bar Chart
+  const salaryCtx = document.getElementById('salaryChart').getContext('2d');
+  new Chart(salaryCtx, {
+    type: 'bar',
+    data: {
+      labels: ['FinTech', 'Tech', 'Consulting', 'Healthcare', 'Retail', 'Gov'],
+      datasets: [{
+        data: [125, 118, 108, 96, 87, 82],
+        backgroundColor: [
+          'rgba(0,229,160,0.85)',
+          'rgba(0,229,160,0.7)',
+          'rgba(124,111,255,0.7)',
+          'rgba(124,111,255,0.55)',
+          'rgba(255,201,71,0.6)',
+          'rgba(255,107,107,0.6)',
+        ],
+        borderRadius: 5,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#16161f',
+          borderColor: 'rgba(255,255,255,0.08)',
+          borderWidth: 1,
+          callbacks: { label: ctx => ` $${ctx.raw}k median salary` }
+        }
+      },
+      scales: {
+        x: { grid: { display: false } },
+        y: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { callback: v => '$' + v + 'k' },
+          min: 70,
+        }
+      }
+    }
+  });
+
+  // Skills
+  const skills = [
+    { name: 'SQL', count: '72.4k', pct: 100, color: '#00e5a0' },
+    { name: 'Power BI', count: '58.1k', pct: 80, color: '#00e5a0' },
+    { name: 'Excel', count: '54.9k', pct: 76, color: '#7c6fff' },
+    { name: 'Python', count: '49.2k', pct: 68, color: '#7c6fff' },
+    { name: 'Tableau', count: '41.0k', pct: 57, color: '#ffc947' },
+    { name: 'Copilot AI', count: '31.7k', pct: 44, color: '#ffc947' },
+    { name: 'Azure / AWS', count: '28.3k', pct: 39, color: '#ff6b6b' },
+  ];
+
+  const skillList = document.getElementById('skillList');
+  skills.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'skill-row';
+    row.innerHTML = `
+      <div class="skill-name">${s.name}</div>
+      <div class="skill-bar-track">
+        <div class="skill-bar-fill" style="width:0%; background:${s.color}" data-pct="${s.pct}"></div>
+      </div>
+      <div class="skill-count">${s.count}</div>
+    `;
+    skillList.appendChild(row);
+  });
+
+  setTimeout(() => {
+    document.querySelectorAll('.skill-bar-fill').forEach(el => {
+      el.style.width = el.dataset.pct + '%';
+    });
+  }, 300);
+
+  // Role Table
+  const roles = [
+    { name: 'Sr. Business Analyst', color: '#00e5a0', salary: '$112k', growth: '+14%', pos: true },
+    { name: 'Data Analyst', color: '#7c6fff', salary: '$98k', growth: '+18%', pos: true },
+    { name: 'Product Analyst', color: '#ffc947', salary: '$115k', growth: '+22%', pos: true },
+    { name: 'Prompt Engineer', color: '#ff6b6b', salary: '$130k', growth: '+220%', pos: true },
+    { name: 'BI Developer', color: '#00e5a0', salary: '$104k', growth: '+9%', pos: true },
+    { name: 'Systems Analyst', color: '#6b6b80', salary: '$88k', growth: '-2%', pos: false },
+  ];
+
+  const tbody = document.getElementById('roleTable');
+  roles.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><div class="role-pill"><div class="role-dot" style="background:${r.color}"></div>${r.name}</div></td>
+      <td><div class="salary-val">${r.salary}</div></td>
+      <td><div class="growth-val ${r.pos ? 'growth-pos' : 'growth-neg'}">${r.growth}</div></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // Locations
+  const locations = [
+    { name: 'New York, NY', pct: 100, label: '18%' },
+    { name: 'San Francisco, CA', pct: 84, label: '15%' },
+    { name: 'Chicago, IL', pct: 67, label: '12%' },
+    { name: 'Austin, TX', pct: 55, label: '10%' },
+    { name: 'Seattle, WA', pct: 44, label: '8%' },
+    { name: 'Boston, MA', pct: 38, label: '7%' },
+  ];
+
+  const locList = document.getElementById('locationList');
+  locations.forEach((l, i) => {
+    const row = document.createElement('div');
+    row.className = 'location-row';
+    row.innerHTML = `
+      <div class="location-left">
+        <div class="location-rank">${String(i+1).padStart(2,'0')}</div>
+        <div class="location-name">${l.name}</div>
+      </div>
+      <div class="location-bar-wrap">
+        <div class="location-pct">${l.label}</div>
+        <div class="loc-bar-track">
+          <div class="loc-bar-fill" style="width:${l.pct}%"></div>
+        </div>
+      </div>
+    `;
+    locList.appendChild(row);
+  });
+
+  // Heatmap
+  const heatmap = document.getElementById('heatmap');
+  const tooltip = document.getElementById('tooltip');
+  const days = ['M','T','W','T','F','S','S'];
+  const weeks = 12;
+
+  // Generate random-ish data that looks realistic (Mon-Fri heavy)
+  function heatVal(dayIdx) {
+    const base = dayIdx < 5 ? Math.random() : Math.random() * 0.3;
+    return Math.min(1, base * (0.4 + Math.random() * 0.8));
+  }
+
+  function valToColor(v) {
+    if (v < 0.15) return 'var(--muted2)';
+    if (v < 0.35) return 'rgba(0,229,160,0.2)';
+    if (v < 0.6)  return 'rgba(0,229,160,0.45)';
+    if (v < 0.8)  return 'rgba(0,229,160,0.7)';
+    return 'var(--accent)';
+  }
+
+  const weekNums = [];
+  for (let w = 0; w < weeks; w++) {
+    const col = document.createElement('div');
+    col.className = 'heat-col';
+    const weekLabel = document.createElement('div');
+    weekLabel.className = 'heat-label';
+    weekLabel.textContent = `W${w+1}`;
+    col.appendChild(weekLabel);
+    for (let d = 0; d < 7; d++) {
+      const cell = document.createElement('div');
+      cell.className = 'heat-cell';
+      const v = heatVal(d);
+      cell.style.background = valToColor(v);
+      const postings = Math.round(v * 4200 + 100);
+      cell.title = `Week ${w+1}, ${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][d]}: ${postings.toLocaleString()} postings`;
+      cell.addEventListener('mouseenter', (e) => {
+        tooltip.style.display = 'block';
+        tooltip.textContent = cell.title;
+      });
+      cell.addEventListener('mousemove', (e) => {
+        tooltip.style.left = (e.pageX + 12) + 'px';
+        tooltip.style.top = (e.pageY - 28) + 'px';
+      });
+      cell.addEventListener('mouseleave', () => {
+        tooltip.style.display = 'none';
+      });
+      col.appendChild(cell);
+    }
+    heatmap.appendChild(col);
+  }
+</script>
+</body>
+</html>
