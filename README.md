@@ -100,4 +100,10 @@ If you're working on something similar or have feedback, open an issue or reach 
 
 ---
 
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+---
+
 *Found this useful? Drop a star — it helps more people find it.*
