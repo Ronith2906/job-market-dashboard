@@ -68,7 +68,7 @@ Numbers are based on aggregated insights from:
 - **Indeed Hiring Lab** — job posting velocity and salary benchmarks
 - **Glassdoor / Levels.fyi** — compensation data by role and domain
 
-> This is a front-end visualization layer built on real market research. For a live API-connected version, see the roadmap below.
+The optional **US job preview** searches a daily sample of 500 US postings from The [Jobs API](https://thejobsapi.com/). Choose **Search sample** to try the suggested title or enter your own. No account or key is needed. A search sends only the job title and a limit of five. The sample refreshes at midnight UTC and stays separate from the chart data.
 
 ---
 

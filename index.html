@@ -512,6 +512,20 @@
     .insight-text { font-size: 12px; color: var(--muted); line-height: 1.5; }
     .insight-text strong { color: var(--text); font-weight: 500; }
 
+    .job-preview { margin-top: 16px; }
+    .job-preview form { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .job-preview input, .job-preview button {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 14px;
+      font: inherit;
+    }
+    .job-preview input { background: var(--surface2); color: var(--text); min-width: 0; }
+    .job-preview button { background: var(--accent); color: var(--bg); font-weight: 700; cursor: pointer; }
+    .job-preview button:disabled { opacity: 0.65; cursor: wait; }
+    .job-preview li { padding-top: 10px; list-style: none; overflow-wrap: anywhere; }
+    .job-preview a { color: var(--accent); }
+
     /* Footer */
     .footer {
       text-align: center;
@@ -729,6 +743,17 @@
     </div>
   </div>
 
+  <section class="card job-preview" aria-labelledby="preview-title">
+    <h2 class="card-title" id="preview-title">US job preview</h2>
+    <p>Explore up to five matches from a free daily sample of 500 US jobs from The Jobs API.</p>
+    <form id="preview-search">
+      <input aria-label="Job title" type="search" value="analyst" maxlength="100" required />
+      <button type="submit">Search sample</button>
+    </form>
+    <p id="preview-status" role="status"></p>
+    <ul id="preview-results"></ul>
+  </section>
+
 </main>
 
 <footer class="footer">
@@ -736,6 +761,58 @@
 </footer>
 
 <script>
+  const preview = document.getElementById('preview-search');
+  preview.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const title = preview.querySelector('input').value.trim();
+    const button = preview.querySelector('button');
+    const status = document.getElementById('preview-status');
+    const results = document.getElementById('preview-results');
+    if (button.disabled) return;
+    results.replaceChildren();
+    if (!title) {
+      status.textContent = 'Enter a job title.';
+      return;
+    }
+
+    button.disabled = true;
+    status.textContent = 'Searching the sample…';
+    try {
+      const url = new URL('https://api.thejobsapi.com/v1/demo/jobs');
+      url.searchParams.set('title', title);
+      url.searchParams.set('limit', '5');
+      const response = await fetch(url, {
+        credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000)
+      });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (!Array.isArray(data.jobs)) throw new Error();
+
+      for (const job of data.jobs.slice(0, 5)) {
+        if (!job?.title || !job.organization || !URL.canParse(job.url)) continue;
+        const posting = new URL(job.url);
+        if (posting.protocol !== 'https:' || posting.username || posting.password) continue;
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = posting.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = job.title;
+        item.append(link, ' · ' + job.organization);
+        const location = job.locations?.[0]?.label;
+        if (location) item.append(' · ' + location);
+        results.appendChild(item);
+      }
+      status.textContent = results.childElementCount
+        ? 'Matches for “' + title + '”'
+        : 'No matches in this sample. Try a broader title.';
+    } catch {
+      status.textContent = 'The sample is unavailable. Please try again later.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   // Clock
   function updateClock() {
     const now = new Date();
